@@ -55,9 +55,9 @@ const launch_control_state_s* getLiveData(size_t) {
 template<>
 const shift_torque_reduction_state_s* getLiveData(size_t) {
 #if EFI_LAUNCH_CONTROL
-	return &engine->shiftTorqueReductionController;
+    return &engine->shiftTorqueReductionController.state;
 #else
-	return nullptr;
+    return nullptr;
 #endif
 }
 

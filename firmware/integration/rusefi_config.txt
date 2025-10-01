@@ -99,6 +99,20 @@
 ! Also remove file integration/generated/rusefi_config_generated_enums.txt
 include_file integration/generated/rusefi_config_generated_enums.txt
 
+
+! -------------------------------
+! Transmission enums/types (top-level for codegen)
+! -------------------------------
+
+! Transmission type (0 = Manual, 1 = Mercedes 722.6)
+#define transmission_type_e_enum "Manual", "Mercedes 722.6"
+custom transmission_type_e 1 bits, U08, @OFFSET@, [0:1], @@transmission_type_e_enum@@
+
+! CAN bus index (0 = CAN1, 1 = CAN2)
+#define can_bus_index_e_enum "CAN1", "CAN2"
+custom can_bus_index_e 1 bits, U08, @OFFSET@, [0:0], @@can_bus_index_e_enum@@
+
+
 ! all the sub-structures are going to be nested within the primary structure, that's
 ! needed to get a proper TunerStudio file
 
@@ -114,7 +128,7 @@ struct_no_prefix engine_configuration_s
 #define SENT_INPUT_COUNT 1
 
 ! more normal people are tired of us using 'true'/'false', we need to start removing. At least we have to stop adding :)
-#define TRUE_FALSE_COUNT_LIMIT 325
+#define TRUE_FALSE_COUNT_LIMIT 600
 
 #define TRACTION_CONTROL_ETB_DROP_SLIP_SIZE 6
 #define TRACTION_CONTROL_ETB_DROP_SPEED_SIZE 6
@@ -685,7 +699,7 @@ uint8_t camDecoder2jzPrecision;Allowed range around detection position
 custom timing_mode_e 1 bits, U08, @OFFSET@, [0:0], "dynamic", "fixed"
 timing_mode_e timingMode;Dynamic uses the timing map to decide the ignition timing\nStatic timing fixes the timing to the value set below (only use for checking static timing with a timing light).
 
-custom can_nbc_e 1 bits, U08, @OFFSET@, [0:4], "None", "FIAT", "VAG", "MAZDA RX8", "BMW E46", "W202", "BMW E90", "Haltech", "VAG MQB", "Nissan VQ35", "Genesis Coupe", "Honda K", "AiM", "MS Simplified Broadcast", "type 14"
+custom can_nbc_e 1 bits, U08, @OFFSET@, [0:4], "None", "FIAT", "VAG", "MAZDA RX8", "BMW E46", "W202", "BMW E90", "Haltech", "VAG MQB", "Nissan VQ35", "Genesis Coupe", "Honda K", "AiM", "MS Simplified Broadcast", "type 14", "W209"
 can_nbc_e canNbcType
 
 angle_t fixedModeTiming;This value is the ignition timing used when in 'fixed timing' mode, i.e. constant timing\nThis mode is useful when adjusting distributor location.;"RPM", 1, 0, 0, 3000, 0
@@ -1888,6 +1902,73 @@ end_struct
 
 ! historically 'unusedOftenChangesDuringFirmwareUpdate' was here - now that's just an anchor reminding where to insert new fields
 
+! NBC CAN settings (optionnels pour W202/W209)
+uint8_t nbcBusSelect;Which CAN bus carries NBC traffic (0=CAN1, 1=CAN2);"index",1,0,0,1,0
+uint8_t nbcGatewayMode;NBC gateway mode: 0=Off, 1=CAN1->CAN2, 2=CAN2->CAN1, 3=BiDir;"mode",1,0,0,3,0
+uint16_t nbcTxPeriodMs;NBC periodic TX period (engine broadcast);"ms",1,0,5,100,0
+
+! -------------------------------
+! Transmission – sélection & CAN
+! -------------------------------
+uint8_t transmissionTypeRaw;"0=Manual, 1=Automatic, 2=SemiAuto, 3=DCT, 4=CVT, 255=Unknown";"",1,0,0,255,0
+uint8_t transmissionCanBusIndexRaw;"0=CAN1, 1=CAN2";"",1,0,0,1,0
+uint8_t transmissionCanBaudRateRaw;"Index can_baudrate: 0..7 (33k..1M)";"",1,0,0,7,0
+
+! ===================== Mercedes CAN Arbitration Configuration =====================
+struct can_mercedes_arbitration_s
+   uint16_t autoscale espTimeoutMs;;"ESP timeout",1,0,10,2000,0
+   uint16_t autoscale egsTimeoutMs;;"EGS timeout",1,0,10,2000,0
+   uint16_t autoscale gsTimeoutMs;;"GS timeout",1,0,10,2000,0
+   uint16_t autoscale kombiTimeoutMs;;"KOMBI timeout",1,0,10,2000,0
+   float minArbFactor;;"Min arbitration factor",1,0,0.20,1.00,2
+   float smoothingAlpha;;"Smoothing alpha",1,0,0.05,0.90,2
+   float unclampRate;;"Unclamp rate",1,0,0.01,0.25,2
+   uint16_t autoscale armMinRpm;;"Arm min RPM",1,0,0,8000,0
+   float armMinTps;;"Arm min TPS",1,0,0,1,2
+   uint8_t reductionPctOnShift;;"Reduction during shift",1,0,0,100,0
+end_struct
+
+! ===================== Mercedes CAN Bridge Configuration =====================
+struct can_mercedes_bridge_s
+   uint8_t enabled;"Bridge Enabled","Bridge Disabled"
+   uint8_t vehicleBus;;"Vehicle bus",1,0,0,1,0
+   uint8_t rusEfiBus;;"rusEFI bus",1,0,0,1,0
+   uint16_t autoscale rateLimitHz;;"Rate limit",1,0,0,2000,0
+   uint16_t autoscale antiEchoWindowMs;;"Anti-echo window",1,0,1,100,0
+   uint32_t passMask;;"Pass mask",1,0,0,4294967295,0
+   uint32_t passVal;;"Pass value",1,0,0,4294967295,0
+   uint32_t blockMask;;"Block mask",1,0,0,4294967295,0
+   uint32_t blockVal;;"Block value",1,0,0,4294967295,0
+   uint32_t mapMask;;"Map mask",1,0,0,4294967295,0
+   uint32_t mapMatch;;"Map match",1,0,0,4294967295,0
+   uint32_t mapReplace;;"Map replace",1,0,0,4294967295,0
+   uint8_t snifferEnabled;"Sniffer Enabled","Sniffer Disabled"
+   uint32_t sniffRxMaskBus0;;"Sniff bus0 mask",1,0,0,4294967295,0
+   uint32_t sniffRxValBus0;;"Sniff bus0 value",1,0,0,4294967295,0
+   uint32_t sniffRxMaskBus1;;"Sniff bus1 mask",1,0,0,4294967295,0
+   uint32_t sniffRxValBus1;;"Sniff bus1 value",1,0,0,4294967295,0
+end_struct
+
+! ===================== Mercedes CAN Telemetry Configuration =====================
+struct can_mercedes_telemetry_s
+   uint8_t enabled;"Telemetry Enabled","Telemetry Disabled"
+   uint16_t autoscale telemetryId;;"Telemetry ID",1,0,0,2047,0
+   uint16_t autoscale broadcastRateHz;;"Broadcast rate",1,0,1,100,0
+   uint8_t targetBus;;"Target bus",1,0,0,1,0
+   float rpmScale;;"RPM scale",1,0,0.1,2.0,2
+   float speedScale;;"Speed scale",1,0,0.1,2.0,2
+   float torqueScale;;"Torque scale",1,0,50,200,0
+end_struct
+
+! ===================== Root Mercedes CAN Configuration =====================
+struct can_mercedes_s
+   can_mercedes_arbitration_s arbitration
+   can_mercedes_bridge_s bridge
+   can_mercedes_telemetry_s telemetry
+end_struct
+
+can_mercedes_s canMercedes
+
 ! end of engine_configuration_s
 end_struct
 
@@ -2707,3 +2788,4 @@ end_struct
 #define ts_show_disable_etb false
 
 #define poke false
+

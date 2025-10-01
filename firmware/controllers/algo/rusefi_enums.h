@@ -501,6 +501,16 @@ typedef enum {
 
 } gear_e;
 
+typedef enum {
+	TORQUE_REDUCTION_BUTTON = 0,
+	LAUNCH_BUTTON = 1,
+	TORQUE_REDUCTION_CLUTCH_DOWN_SWITCH = 2,
+	TORQUE_REDUCTION_CLUTCH_UP_SWITCH = 3,
+	#if EFI_CAN_SUPPORT
+	TORQUE_REDUCTION_CAN_SHIFT = 4
+	#endif
+} torqueReductionActivationMode_e;
+
 typedef enum __attribute__ ((__packed__)) {
 	/**
 	 * This is the default mode in which ECU controls timing dynamically
@@ -573,13 +583,6 @@ typedef enum __attribute__ ((__packed__)) {
 	STOP_INPUT_LAUNCH = 3,
 	LUA_LAUNCH = 4,
 } launchActivationMode_e;
-
-typedef enum __attribute__ ((__packed__)) {
-	TORQUE_REDUCTION_BUTTON = 0,
-	LAUNCH_BUTTON = 1,
-	TORQUE_REDUCTION_CLUTCH_DOWN_SWITCH = 2,
-	TORQUE_REDUCTION_CLUTCH_UP_SWITCH = 3,
-} torqueReductionActivationMode_e;
 
 typedef enum __attribute__ ((__packed__)) {
 	DIGITAL_SWITCH_INPUT = 0,

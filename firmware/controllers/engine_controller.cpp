@@ -23,6 +23,8 @@
 
 #include "pch.h"
 
+// ADD THIS INCLUDE
+#include "can_mercedes.h"
 
 #include "trigger_central.h"
 #include "script_impl.h"

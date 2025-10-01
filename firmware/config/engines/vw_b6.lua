@@ -4,11 +4,9 @@ TCU_1088_440 = 0x440
 TCU_1344_540 = 0x540
 -- 1440
 BRAKE_2 = 0x5A0
-
 VWTP_OUT = 0x200
 VWTP_IN = 0x202
 VWTP_TESTER = 0x300
-
 -- 640
 MOTOR_1 = 0x280
 -- 644
@@ -29,13 +27,9 @@ ACC_GRA = 0x56A
 MOTOR_INFO = 0x580
 -- 1416
 MOTOR_7 = 0x588
-
 TCU_BUS = 1
-
 fakeTorque = 0
-
 hexstr = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, "A", "B", "C", "D", "E", "F" }
-
 function toHexString(num)
 	if num == 0 then
 		return '0'
@@ -49,7 +43,6 @@ function toHexString(num)
 	end
 	return result
 end
-
 function arrayToString(arr)
 	local str = ""
 	local index = 1
@@ -59,11 +52,9 @@ function arrayToString(arr)
 	end
 	return str
 end
-
 function onTcu2(bus, id, dlc, data)
 --	print("onTcu2")
 end
-
 function setBitRange(data, totalBitIndex, bitWidth, value)
 	local byteIndex = totalBitIndex >> 3
 	local bitInByteIndex = totalBitIndex - byteIndex * 8
@@ -83,18 +74,14 @@ function setTwoBytes(data, offset, value)
 	data[offset + 1] = value % 255
 	data[offset + 2] = (value >> 8) % 255
 end
-
 shallSleep = Timer.new()
-
 -- we want to turn on with hardware switch while ignition key is off
 hadIgnitionEvent = false
-
 function onAirBag(bus, id, dlc, data)
 	-- looks like we have ignition key do not sleep!
 	shallSleep : reset()
 	hadIgnitionEvent = true
 end
-
 function xorChecksum(data, targetIndex)
 	local index = 1
 	local result = 0
@@ -107,7 +94,6 @@ function xorChecksum(data, targetIndex)
 	data[targetIndex] = result
 	return result
 end
-
 function getBitRange(data, bitIndex, bitWidth)
 	byteIndex = bitIndex >> 3
 	shift = bitIndex - byteIndex * 8
@@ -118,7 +104,6 @@ function getBitRange(data, bitIndex, bitWidth)
 	mask = (1 << bitWidth) - 1
 	return (value >> shift) & mask
 end
-
 counter440 = 0
 function onTcu1(bus, id, dlc, data)
 --	print("onTcu1")
@@ -131,7 +116,6 @@ function onTcu1(bus, id, dlc, data)
                 print("TCU " .. isShiftActive .. " " .. tcuStatus .. " " .. EGSRequirement)
             end
 end
-
 motor1Data   = { 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }
 motorBreData = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }
 motor2Data   = { 0x8A, 0x8D, 0x10, 0x04, 0x00, 0x4C, 0xDC, 0x87 }
@@ -145,23 +129,16 @@ motor5Data   = { 0x1C, 0x08, 0xF3, 0x55, 0x19, 0x00, 0x00, 0xAD }
 motor6Data   = { 0x00, 0x00, 0x00, 0x7E, 0xFE, 0xFF, 0xFF, 0x00 }
 motor7Data   = { 0x1A, 0x66, 0x7E, 0x00, 0x00, 0x00, 0x00, 0x00 }
 accGraData   = { 0x00, 0x00, 0x08, 0x00, 0x1A, 0x00, 0x02, 0x01 }
-
 setTickRate(300)
-
 everySecondTimer = Timer.new()
-
 mafSensor = Sensor.new("maf")
 mafCalibrationIndex = findCurveIndex("mafcurve")
-
 canMotorInfoTotalCounter = 0
-
 canRxAdd(AIRBAG, onAirBag)
 canRxAdd(TCU_1088_440, onTcu1)
 canRxAdd(TCU_1344_540, onTcu2)
 --canRxAdd(BRAKE_2)
-
 rpm = 0
-
 function sendMotor1()
 	engineTorque = fakeTorque * 0.9
 	innerTorqWithoutExt = fakeTorque
@@ -178,13 +155,10 @@ function sendMotor1()
 -- print ('MOTOR_1 fakeTorque ' ..fakeTorque)
 -- print ('MOTOR_1 engineTorque ' ..engineTorque ..' RPM ' ..rpm)
 -- print ('MOTOR_1 innerTorqWithoutExt ' ..innerTorqWithoutExt ..' tps ' ..tps)
-
 -- print ('MOTOR_1 torqueLoss ' ..torqueLoss ..' requestedTorque ' ..requestedTorque)
 
 	txCan(TCU_BUS, MOTOR_1, 0, motor1Data)
 end
-
-
 function onMotor1(bus, id, dlc, data)
 
 	rpm = math.floor(getSensor("RPM") + 0.5)
@@ -194,7 +168,6 @@ function onMotor1(bus, id, dlc, data)
 
 	sendMotor1()
 end
-
 function sendMotor3()
 	iat = getSensor("IAT") or 0
 	tps = getSensor("TPS1") or 0
@@ -207,8 +180,6 @@ function sendMotor3()
 	canMotor3[8] = tps / 0.4
 	txCan(TCU_BUS, MOTOR_3, 0, canMotor3)
 end
-
-
 motorBreCounter = 0
 function sendMotorBre()
 	motorBreCounter = (motorBreCounter + 1) % 16
@@ -218,7 +189,6 @@ function sendMotorBre()
 
 	txCan(TCU_BUS, MOTOR_BRE, 0, motorBreData)
 end
-
 motor2counter = 0
 function sendMotor2()
 	motor2counter = (motor2counter + 1) % 16
@@ -226,7 +196,6 @@ function sendMotor2()
 	minTorque = fakeTorque / 2
 	-- todo: add CLT
 	motor2Data[7] = math.floor(minTorque / 0.39)
-
 --print ( "brake " .. getBitRange(data, 16, 2) .. " " .. rpm)
 
 	brakeBit = rpm < 2000 and 1 or 0
@@ -237,7 +206,6 @@ function sendMotor2()
 
 	txCan(TCU_BUS, MOTOR_2, 0, motor2Data)
 end
-
 motor5counter = 0
 motor5FuelCounter = 0
 function sendMotor5()
@@ -249,7 +217,6 @@ function sendMotor5()
 	xorChecksum(motor5Data, 8)
 	txCan(TCU_BUS, MOTOR_5, 0, motor5Data)
 end
-
 motor6counter = 0
 function sendMotor6()
 	motor6counter = (motor6counter + 1) % 16
@@ -266,7 +233,6 @@ function sendMotor6()
 	xorChecksum(motor6Data, 1)
 	txCan(TCU_BUS, MOTOR_6, 0, motor6Data)
 end
-
 accGraCounter = 0
 function sendAccGra()
 	accGraCounter = (accGraCounter + 1) % 16
@@ -275,7 +241,6 @@ function sendAccGra()
 
 	txCan(TCU_BUS, ACC_GRA, 0, accGraData)
 end
-
 canMotorInfoCounter = 0
 function sendMotorInfo()
 	canMotorInfoTotalCounter = canMotorInfoTotalCounter + 1
@@ -286,7 +251,6 @@ function sendMotorInfo()
 	canMotorInfo1[1] = baseByte + (canMotorInfoCounter)
 	canMotorInfo3[1] = baseByte + (canMotorInfoCounter)
 	mod4 = canMotorInfoCounter % 4
-
 	if (mod4 == 0 or mod4 == 2) then
 		txCan(TCU_BUS, MOTOR_INFO, 0, canMotorInfo)
 	elseif (mod4 == 1) then
@@ -295,13 +259,10 @@ function sendMotorInfo()
 		txCan(TCU_BUS, MOTOR_INFO, 0, canMotorInfo3)
 	end
 end
-
 function sendMotor7()
 	txCan(TCU_BUS, MOTOR_7, 0, motor7Data)
 end
-
 local tcuId = 0
-
 function onCanHello(bus, id, dlc, data)
 	-- here we handle 201 packets
 	print('Got Hello Response ' ..arrayToString(data))
@@ -310,27 +271,20 @@ function onCanHello(bus, id, dlc, data)
 	print('From TCU ' ..tcuId)
 	txCan(1, tcuId, 0, { 0xA0, 0x0F, 0x8A, 0xFF, 0x32, 0xFF })
 end
-
 local sendCounter = 2
 local packetCounter = 1
 local payLoadIndex = 0
-
 local groups = { 10 }
 -- todo: smarter array size calculation?
 local groupsSize = 1
-
 local groupIndex = 1
-
 vssSensor = Sensor.new("VehicleSpeed")
 vssSensor : setTimeout(2000)
-
 function onKombi(bus, id, dlc, data)
 	speed = getBitRange(data, 46, 10) * 0.32
 	vssSensor : set(speed)
 end
-
 canRxAdd(Kombi_1, onKombi)
-
 -- unused method did we mean to reset codes? todo: probably remove soon
 function onCanTester(bus, id, dlc, data)
 	-- here we handle 300 packets
@@ -359,20 +313,15 @@ function onCanTester(bus, id, dlc, data)
 		end
 		return
 	end
-
-
 	if data[1] == 0xA1 then
 		print ("Happy 300 packet")
 		txCan(1, tcuId, 0, { 0x10, 0x00, 0x02, 0x10, 0x89 })
 		return
 	end
-
 	if data[1] == 0xA8 then
 		print ("They said Bye-Bye")
 		return
 	end
-
-
 	if data[1] == 0x10 and dlc == 5 then
 		ackPacket = 0xB0 + packetCounter
 		print ("Sending ACK B1 " ..ackPacket)
@@ -381,17 +330,13 @@ function onCanTester(bus, id, dlc, data)
 		txCan(1, tcuId, 0, { 0x11, 0x00, 0x02, 0x21, groups[1] })
 		return
 	end
-
 	top4 = math.floor(data[1] / 16)
-
 	if top4 == 0xB then
 		-- 		print("Got ACK")
 		return
 	end
-
 	if top4 == 2 or top4 == 1 then
 		print ("Looks like payload index " ..payLoadIndex ..": " ..arrayToString(data))
-
 		if groupId == 2 and payLoadIndex == 0 then
 			L7 = data[7]
 			H9 = data[8]
@@ -405,82 +350,60 @@ function onCanTester(bus, id, dlc, data)
 			V = 256 * H4 + L3
 			print("V 1 " ..V)
 		end
-
 		if groupId == 2 and payLoadIndex == 2 then
 			L2 = data[2]
 			H3 = data[3]
 			V = 256 * H3 + L2
 			print("V 2 " ..V)
 		end
-
 		payLoadIndex = payLoadIndex + 1
-
 		packetCounter = packetCounter + 1
 		if packetCounter > 15 then
 			packetCounter = 0
 		end
-
 		if top4 == 1 then
 			ackPacket = 0xB0 + packetCounter
 			print ("Sending payload ACK " ..ackPacket)
 			txCan(1, tcuId, 0, { ackPacket })
 			payLoadIndex = 0
 		end
-
 		return
 	end
-
 	print('Got unexpected ' ..arrayToString(data))
 end
-
 canRxAdd(VWTP_IN, onCanHello)
-
 --txCan(1, VWTP_OUT, 0, { 0x02, 0xC0, 0x00, 0x10, 0x00, 0x03, 0x01 })
-
 function onTick()
-
 	freqValue = getSensor("AuxSpeed1") or 0
 	mafValue = curve(mafCalibrationIndex, 5)
 	-- 	print(freqValue .. " mafValue=" .. mafValue)
 	mafSensor : set(mafValue)
-
 	rpm = getSensor("RPM") or 0
 	vbat = getSensor("BatteryVoltage") or 0
-
 	if rpm == 0 then
 		canMotorInfoTotalCounter = 0
 	end
-
 	onMotor1(0, 0, 0, nil)
 	sendMotor3()
-
 	sendMotor2()
 	sendMotor5()
 	sendMotor6()
 	sendMotor7()
 	sendMotorBre()
 	sendAccGra()
-
 	local timeToTurnOff = shallSleep : getElapsedSeconds() > 2
 	local connectedToUsb = vbat < 4
-
 	if hadIgnitionEvent and timeToTurnOff then
 		-- looks like ignition key was removed
 		-- 		mcu_standby()
 	end
-
 	if everySecondTimer : getElapsedSeconds() > 1 then
 		everySecondTimer : reset()
-
 		print("CAN OK " .. getOutput("canWriteOk") .. " not OK " .. getOutput("canWriteNotOk"))
-
         if rpm > 0 then
 		    motor5FuelCounter = motor5FuelCounter + 20
         end
-
 		sendMotorInfo()
-
 	end
 end
-
 )", efi::size(config->luaScript));

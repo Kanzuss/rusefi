@@ -48,6 +48,10 @@ CONTROLLERS_SRC_CPP = \
 	$(CONTROLLERS_DIR)/can/can_verbose.cpp \
 	$(CONTROLLERS_DIR)/can/can_rx.cpp \
 	$(CONTROLLERS_DIR)/can/can_bench_test.cpp \
+	$(CONTROLLERS_DIR)/can/can_mercedes.cpp \
+	$(CONTROLLERS_DIR)/can/mercedes_prod/can_mercedes_arbitration.cpp \
+	$(CONTROLLERS_DIR)/can/mercedes_prod/can_mercedes_bridge.cpp \
+	$(CONTROLLERS_DIR)/can/mercedes_prod/can_mercedes_telemetry.cpp \
 	$(CONTORLLERS_DIR)/can/rusefi_wideband.cpp \
 	$(CONTROLLERS_DIR)/can/can_tx.cpp \
 	$(CONTROLLERS_DIR)/can/can_dash.cpp \
@@ -88,6 +92,7 @@ CONTROLLERS_INC=\
 	$(CONTROLLERS_DIR)/tcu \
 	$(CONTROLLERS_DIR)/trigger \
 	$(CONTROLLERS_DIR)/can \
+	$(CONTROLLERS_DIR)/can/mercedes_prod \
 	$(CONTROLLERS_DIR)/core \
 	$(CONTROLLERS_DIR)/gauges \
 	$(CONTROLLERS_DIR)/math \

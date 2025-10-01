@@ -1,5 +1,5 @@
 #pragma once
-
+#include <cstdint>
 // This corresponds to ChibiOS/os/hal/ports/STM32/LLD/CANv1/hal_can_lld.h
 
 typedef uint32_t canmbx_t;

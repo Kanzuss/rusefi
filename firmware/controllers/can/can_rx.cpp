@@ -9,6 +9,8 @@
  */
 
 #include "pch.h"
+// #include "can_mercedes.h"  // MOVE THIS TO TOP with other includes
+#include "controllers/can/mercedes_prod/can_mercedes_prod.h"
 
 #if EFI_CAN_SUPPORT
 
@@ -88,6 +90,14 @@ void registerCanListener(CanListener& listener) {
 		canListeners_head = &listener;
 	}
 }
+
+// controllers/can/can_rx.cpp  (ajoute ceci dans un .cpp Mercedes ou ici)
+#if EFI_CAN_SUPPORT
+static MercedesCanReceiver s_mercedesRx;
+void registerMercedesCanReceiver() {
+    registerCanListener(s_mercedesRx); // listener chain standard
+}
+#endif
 
 void registerCanSensor(CanSensorBase& sensor) {
 	registerCanListener(sensor);
@@ -193,9 +203,15 @@ static void processCanRxImu(const CANRxFrame& frame) {
 
 extern bool verboseRxCan;
 
-void boardProcessCanRxMessage(const size_t, const CANRxFrame &, efitick_t) {
- // this is here to indicate that migration is required
- // todo: remove in 2026
+extern "C" 
+void boardProcessCanRxMessage(const size_t busIndex, 
+                             const CANRxFrame& frame, 
+                             efitick_t nowNt) {
+    // NOUVEAU: Traitement prod (arbitrage + bridge)
+    MercedesProd::processRxMessage(busIndex, frame, nowNt);
+    
+    // EXISTANT: Tes décodeurs Mercedes continuent de fonctionner
+    // (ton MercedesCanReceiver sera appelé après via le dispatch standard)
 }
 
 std::optional<board_can_rx_type> custom_board_can_rx;

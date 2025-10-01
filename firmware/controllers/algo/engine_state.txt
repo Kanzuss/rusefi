@@ -13,6 +13,10 @@ struct_no_prefix engine_state_s
 		bit clutchDownState
 		bit disableDecelerationFuelCutOff
 		bit torqueReductionState
+		! Mercedes Arbitration Fields
+		float mercedesTorqueArbFactor;Mercedes: Torque arb factor;"factor",1,0,0,1,2
+		bit   mercedesShiftActive;Mercedes: Shift active
+		uint8_t mercedesPrndl;Mercedes: PRNDL position
 	end_struct
 
 	struct speed_density_s

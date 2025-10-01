@@ -9,6 +9,8 @@
 #include "pch.h"
 #include "proteus_meta.h"
 #include "board_overrides.h"
+#include "controllers/can/mercedes_prod/can_mercedes_prod.h"
+#include "transmission_types.h"
 
 static const brain_pin_e injPins[] = {
     Gpio::PROTEUS_LS_1,
@@ -48,7 +50,6 @@ static void setIgnitionPins() {
 	copyArray(engineConfiguration->ignitionPins, ignPins);
 }
 
-// PE3 is error LED, configured in board.mk
 Gpio getCommsLedPin() {
 	return Gpio::E4;
 }
@@ -101,6 +102,55 @@ static void setupEtb() {
 	engineConfiguration->etb_use_two_wires = false;
 }
 
+// ---------------- Transmission mapping (RAW -> enums/log) ----------------
+static inline TransmissionType toTransmissionType(uint8_t raw) {
+    switch (raw) {
+        case 0: return TransmissionType::MANUAL;
+        case 1: return TransmissionType::AUTOMATIC;
+        case 2: return TransmissionType::SEMI_AUTOMATIC;
+        case 3: return TransmissionType::DUAL_CLUTCH;
+        case 4: return TransmissionType::CVT;
+        default: return TransmissionType::UNKNOWN;
+    }
+}
+
+static const char* kCanBusName(uint8_t idx) { return (idx == 0) ? "CAN1" : "CAN2"; }
+static const char* kCanBaudIdxName(uint8_t idx) {
+    static const char* names[8] = {
+        "33.33k", "50k", "83.33k", "100k", "125k", "250k", "500k", "1M"
+    };
+    return (idx < 8) ? names[idx] : "INVALID";
+}
+
+static void applyTransmissionFromConfig() {
+    const auto* ec = engineConfiguration;
+    if (!ec) return;
+
+    // 1) Type de boîte (enum class propre)
+    const TransmissionType tType = toTransmissionType(ec->transmissionTypeRaw);
+
+    // 2) Bus EGS choisi (0=CAN1, 1=CAN2) & index bitrate "raw"
+    const uint8_t egsBusIndex = ec->transmissionCanBusIndexRaw;    // 0 ou 1
+    const uint8_t egsBaudIdx  = ec->transmissionCanBaudRateRaw;    // 0..7
+
+    // 3) Trace utile
+    efiPrintf("[TXMAP] Transmission=%d (raw=%u) EGS on %s, baudIdx=%u (%s)",
+              (int)tType, (unsigned)ec->transmissionTypeRaw,
+              kCanBusName(egsBusIndex),
+              (unsigned)egsBaudIdx, kCanBaudIdxName(egsBaudIdx));
+
+    // 4) Cohérence avec les bitrates système actuels (informative)
+    const uint8_t sysBr0 = (uint8_t)ec->canBaudRate;   // 0..7
+    const uint8_t sysBr1 = (uint8_t)ec->can2BaudRate;  // 0..7
+    const uint8_t sysBr  = (egsBusIndex == 0) ? sysBr0 : sysBr1;
+    if (sysBr != egsBaudIdx) {
+        efiPrintf("[TXMAP][WARN] %s bitrate index (%u:%s) != transmissionCanBaudRateRaw (%u:%s) — no CAN reconfig at boot.",
+                  kCanBusName(egsBusIndex),
+                  (unsigned)sysBr,      kCanBaudIdxName(sysBr),
+                  (unsigned)egsBaudIdx, kCanBaudIdxName(egsBaudIdx));
+    }
+}
+
 static void setupDefaultSensorInputs() {
 	// trigger inputs
 	// Digital channel 1 as default - others not set
@@ -108,7 +158,6 @@ static void setupDefaultSensorInputs() {
 	engineConfiguration->camInputs[0] = Gpio::Unassigned;
 
 	engineConfiguration->triggerInputPins[1] = Gpio::Unassigned;
-
 
 	engineConfiguration->clt.adcChannel = PROTEUS_IN_CLT;
 	engineConfiguration->iat.adcChannel = PROTEUS_IN_IAT;
@@ -153,10 +202,6 @@ static void proteus_boardConfigOverrides() {
 
 /**
  * @brief   Board-specific configuration defaults.
- *
- * See also setDefaultEngineConfiguration
- *
-
  */
 static void proteus_boardDefaultConfiguration() {
 	setInjectorPins();
@@ -167,8 +212,51 @@ static void proteus_boardDefaultConfiguration() {
 
 	// "required" hardware is done - set some reasonable defaults
 	setupDefaultSensorInputs();
+  
+    // ✅ INIT Mercedes CAN Production Module
+    MercedesProd::init();
+    
+    // Configuration safety robuste
+    MercedesArbitration::SafetyConfig safety = {};
+    safety.espTimeoutMs = 200;
+    safety.egsTimeoutMs = 200; 
+    safety.gsTimeoutMs = 200;
+    safety.kombiTimeoutMs = 500;
+    safety.minArbFactor = 0.40f;
+    safety.smoothingAlpha = 0.30f;
+    safety.unclampRate = 0.05f;
+    safety.armMinRpm = 1200;
+    safety.armMinTps = 0.10f;
+    safety.reductionPctOnShift = 25;
+    MercedesProd::setSafety(safety);
+    
+    // Configuration bridge OFF par défaut (safe)
+    MercedesBridge::MitmConfig mitm = {};
+    mitm.enabled = false;
+    mitm.vehicleBus = 0;   // CAN1 = véhicule
+    mitm.rusEfiBus = 1;    // CAN2 = rusEFI
+    mitm.rateLimitHz = 500;
+    mitm.antiEchoWindowMs = 20;
+    
+    MercedesBridge::SnifferConfig sniff = {};
+    sniff.enabled = true;  // Sniffer ON pour debug
+    MercedesProd::setBridgeConfig(mitm, sniff);
+    
+    // Configuration télémétrie
+    MercedesTelemetry::TelemetryConfig telemetry = {};
+    telemetry.enabled = true;
+    telemetry.telemetryId = 0x520;
+    telemetry.broadcastRateHz = 20;
+    telemetry.targetBus = 1;  // CAN2 = bus rusEFI
+    telemetry.torqueScale = 100.0f;
+    MercedesProd::setTelemetryConfig(telemetry);
 
-	engineConfiguration->enableSoftwareKnock = true;
+#if EFI_CAN_SUPPORT
+    // Enregistre le listener RX Mercedes dans la chaîne standard rusEFI
+    registerMercedesCanReceiver();
+#endif
+  
+    applyTransmissionFromConfig();
 
 #if HW_PROTEUS & EFI_PROD_CODE
 	engineConfiguration->mainRelayPin = Gpio::PROTEUS_LS_12;
@@ -224,10 +312,6 @@ static Gpio PROTEUS_M73_OUTPUTS[] = {
     Gpio::PROTEUS_LS_12, // inj 12
     Gpio::PROTEUS_LS_14, // starter control or aux output
     Gpio::PROTEUS_LS_15, // radiator fan relay output white
-
-
-    //Gpio::PROTEUS_LS_13, // main relay
-    //Gpio::PROTEUS_LS_16, // main relay
 };
 
 static Gpio PROTEUS_SUBARU_OUTPUTS[] = {
@@ -349,7 +433,6 @@ int getBoardMetaDcOutputsCount() {
         return 1;
     }
     return 1;
-/*    return 2; proteus has two h-b ridges but stim board is short on channels to test :( */
 }
 
 Gpio* getBoardMetaOutputs() {
